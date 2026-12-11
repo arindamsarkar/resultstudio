@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Result Studio — answer keys, marks and rank lists for coaching classes</title>
+<meta name="description" content="Import OMR or Excel responses, set the answer key and marking scheme, and get a ranked result sheet, section analysis and printable scorecards. Runs in your browser; nothing is uploaded.">
+<meta name="theme-color" content="#f7f7f4">
+<style>
+:root{
+  --paper:#f7f7f4; --card:#ffffff; --ink:#14161a; --dim:#6b7280; --line:#e3e3dd;
+  --accent:#1b6b4a; --accent-soft:#e8f3ec; --warn:#b4431f; --warn-soft:#fdeee8;
+  --shadow:0 1px 2px rgba(20,22,26,.05), 0 8px 24px rgba(20,22,26,.06);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.bar{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(247,247,244,.92);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.01em;font-size:17px}
+.brand svg{width:26px;height:26px;color:var(--accent)}
+.tag{font:12px/1 var(--mono);color:var(--dim);letter-spacing:.02em;text-transform:uppercase}
+.spacer{flex:1}
+.ghost{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 13px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer;transition:.15s}
+.ghost:hover{border-color:#c9c9c0;transform:translateY(-1px)}
+.ghost.strong{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.steps{display:flex;gap:6px;padding:12px 20px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--paper);z-index:19}
+.steps button{display:flex;align-items:center;gap:8px;border:1px solid transparent;background:transparent;color:var(--dim);padding:8px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.steps button b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#e8e8e2;color:#6b7280;font-size:11px;font-weight:700}
+.steps button.on{background:var(--card);border-color:var(--line);color:var(--ink);box-shadow:var(--shadow)}
+.steps button.on b{background:var(--accent);color:#fff}
+.app{padding:18px 20px 60px;max-width:1400px;margin:0 auto}
+.view{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.view.on{display:grid}
+.view > .card.wide{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);min-width:0}
+.card h2{margin:0 0 6px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.fine{margin:0 0 12px;color:var(--dim);font-size:13.5px}
+code{font:12.5px var(--mono);background:#f1f1ec;padding:1px 5px;border-radius:5px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.row.tight{margin:0}
+.row label{font-size:13.5px;color:var(--dim)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+input[type=number]{width:84px}
+textarea{width:100%;font:13.5px/1.55 var(--mono);resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.dropzone{margin-top:10px;border:1.5px dashed #cfcfc6;border-radius:12px;padding:26px;text-align:center;display:grid;gap:4px;transition:.15s;background:#fbfbf8}
+.dropzone strong{font-weight:600}
+.dropzone span{color:var(--dim);font-size:13.5px}
+.dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.map-grid label{display:grid;gap:4px;font-size:12px;color:var(--dim)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+.table-wrap.tall{max-height:64vh}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.grid th,table.grid td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.grid thead th{position:sticky;top:0;background:#fafaf7;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);z-index:1}
+table.grid tbody tr:hover{background:#fafaf7}
+table.grid td.num,table.grid th.num{text-align:right;width:1%;white-space:nowrap}
+table.grid td:nth-child(3),table.grid th:nth-child(3){width:auto}
+table.grid tbody tr.top{background:var(--accent-soft)}
+.section-list{display:grid;gap:8px;margin:8px 0}
+.section-row{display:grid;grid-template-columns:1.4fr .7fr .7fr .8fr .8fr auto;gap:8px;align-items:center}
+.section-row input{width:100%}
+.section-row .del{border:0;background:transparent;color:var(--warn);cursor:pointer;font-size:16px;padding:4px 6px;border-radius:6px}
+.result-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 4px}
+.stat{display:grid;gap:2px}
+.stat b{font-size:22px;letter-spacing:-.02em}
+.stat span{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+canvas{width:100%;height:230px;display:block;margin-top:8px}
+.legend{margin:8px 0 0;color:var(--dim);font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14161a;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:40}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.print-only{display:none}
+@media (max-width:860px){
+  .view{grid-template-columns:1fr}
+  .bar{padding:12px 14px;gap:10px}
+  .tag{display:none}
+  .steps{top:53px;padding:10px 14px}
+  .app{padding:14px 14px 40px}
+  .section-row{grid-template-columns:1fr 1fr 1fr;grid-auto-rows:auto}
+  .section-row .del{grid-column:3;justify-self:end}
+}
+@media print{
+  body{background:#fff}
+  .bar,.steps,.app,.toast{display:none !important}
+  .print-only{display:block;font-size:11px}
+  .print-only h1{font-size:15px;margin:0 0 2px}
+  .print-only p{margin:0 0 10px;color:#555}
+  .print-only table{border-collapse:collapse;width:100%}
+  .print-only th,.print-only td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left}
+  .print-only th{background:#f2f2ee;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}
+  @page{size:A4 landscape;margin:10mm}
+}
+
+.hero{grid-column:1/-1;background:linear-gradient(180deg,#fff,#fbfbf8);border:1px solid var(--line);border-radius:18px;padding:34px 30px;box-shadow:var(--shadow)}
+.hero h1{margin:0 0 12px;font-size:clamp(24px,3.4vw,38px);line-height:1.14;letter-spacing:-.025em;font-weight:680}
+.hero p{margin:0 0 22px;max-width:62ch;color:var(--dim);font-size:15.5px}
+.hero-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.hero-steps div{display:grid;gap:3px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.hero-steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;margin-bottom:4px}
+.hero-steps span{font-weight:600;font-size:14.5px}
+.hero-steps em{font-style:normal;color:var(--dim);font-size:13px;line-height:1.4}
+.cta{appearance:none;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:15px;padding:12px 20px;border-radius:11px;cursor:pointer;transition:.15s;box-shadow:0 6px 18px rgba(27,107,74,.22)}
+.cta:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(27,107,74,.28)}
+@media (max-width:860px){ .hero{padding:24px 18px} .hero-steps{grid-template-columns:1fr} }
+
+@media (max-width:520px){
+  .brand{white-space:nowrap;font-size:15px}
+  #sampleBtn{display:none}
+  .ghost{padding:8px 11px;font-size:13px}
+  .result-head{align-items:stretch}
+  .result-head .row.tight{width:100%}
+  #search{flex:1;min-width:0}
+}
+
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 12h6M9 17h10M9 22h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="12" r="2.2" fill="currentColor"/></svg>
+    <span>Result Studio</span>
+  </div>
+  <span class="tag">answer key → marks → rank list</span>
+  <div class="spacer"></div>
+  <button class="ghost" id="sampleBtn" type="button">Load a sample test</button>
+  <label class="ghost strong" for="csvInput">Import responses
+    <input type="file" id="csvInput" accept=".csv,.txt,text/csv" hidden>
+  </label>
+</header>
+
+<nav class="steps" id="steps" role="tablist">
+  <button class="on" data-view="data" type="button"><b>1</b> Data</button>
+  <button data-view="key" type="button"><b>2</b> Key &amp; marks</button>
+  <button data-view="results" type="button"><b>3</b> Results</button>
+  <button data-view="analysis" type="button"><b>4</b> Analysis</button>
+</nav>
+
+<main class="app">
+  <section class="view on" id="view-data">
+    <div class="hero" id="hero">
+      <h1>Two hundred answer sheets.<br>One rank list, in a minute.</h1>
+      <p>Bring the CSV your OMR scanner or Excel sheet already makes. Set the key and the marking scheme. Get ranks, section marks, a score spread and a printable rank list — without uploading a single student's data anywhere.</p>
+      <div class="hero-steps">
+        <div><b>1</b><span>Import the responses</span><em>one row per student, one column per question</em></div>
+        <div><b>2</b><span>Type the key</span><em>paste <code>ABCDA…</code> or set bonus and dropped questions</em></div>
+        <div><b>3</b><span>Read the result</span><em>ranks with ties, section marks, CSV and a print sheet</em></div>
+      </div>
+      <button class="cta" id="heroSample" type="button">Try it with a sample test</button>
+    </div>
+    <div class="card drop-card" id="drop">
+      <h2>Responses</h2>
+      <p class="fine">A CSV from your OMR scanner, or a sheet exported from Excel: one row per student, a roll number, a name, then one column per question with the chosen option.</p>
+      <div class="dropzone" id="dropzone">
+        <strong>Drop the CSV here</strong>
+        <span>or use Import responses</span>
+      </div>
+      <div class="row">
+        <label for="delim">Separator</label>
+        <select id="delim">
+          <option value="auto" selected>Detect</option>
+          <option value=",">Comma</option>
+          <option value=";">Semicolon</option>
+          <option value="tab">Tab</option>
+        </select>
+        <span class="fine" id="dataInfo">No file yet</span>
+      </div>
+    </div>
+    <div class="card" id="mapCard" hidden>
+      <h2>Columns</h2>
+      <div class="map-grid" id="mapGrid"></div>
+    </div>
+    <div class="card" id="previewCard" hidden>
+      <h2>First rows</h2>
+      <div class="table-wrap"><table class="grid" id="previewTable"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-key">
+    <div class="card">
+      <h2>Answer key</h2>
+      <p class="fine">Type the key as one string (ABCDA…), one answer per line, or <code>1 A</code> per line. Use <code>B</code>/<code>1</code> style freely — numbers become A–E.</p>
+      <textarea id="keyText" rows="4" spellcheck="false" placeholder="ABCDABCDABCD…"></textarea>
+      <div class="row">
+        <button class="ghost" id="keyFromData" type="button">Use most common answer per question</button>
+        <span class="fine" id="keyInfo">No key yet</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Marking</h2>
+      <div class="row">
+        <label for="marks">Correct</label><input id="marks" type="number" value="1" step="0.25" min="0">
+        <label for="neg">Wrong</label><input id="neg" type="number" value="0.25" step="0.05" min="0">
+        <label for="optCount">Options per question</label>
+        <select id="optCount"><option>4</option><option>5</option></select>
+      </div>
+      <p class="fine">Wrong is subtracted as written. Leave it 0 for no negative marking.</p>
+    </div>
+    <div class="card">
+      <h2>Sections</h2>
+      <p class="fine">Split the paper into parts with their own marks. Leave one section for the whole paper if you do not need this.</p>
+      <div id="sectionList" class="section-list"></div>
+      <button class="ghost" id="addSection" type="button">Add a section</button>
+    </div>
+    <div class="card">
+      <h2>Questions to adjust</h2>
+      <p class="fine">Bonus questions give everyone the marks; dropped questions leave the total alone. Type ranges like <code>12, 15-17</code>.</p>
+      <div class="row">
+        <label for="bonusQ">Bonus</label><input id="bonusQ" placeholder="e.g. 12, 15-17">
+        <label for="dropQ">Dropped</label><input id="dropQ" placeholder="e.g. 40">
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-results">
+    <div class="card wide">
+      <div class="result-head">
+        <h2>Rank list</h2>
+        <div class="row tight">
+          <input id="search" placeholder="Search roll or name">
+          <button class="ghost" id="csvBtn" type="button">Download CSV</button>
+          <button class="ghost" id="printBtn" type="button">Print rank list</button>
+        </div>
+      </div>
+      <div class="stats" id="statRow"></div>
+      <div class="table-wrap tall"><table class="grid sortable" id="resultTable"></table></div>
+      <p class="legend" id="resultLegend">Click a column to sort. A star means students share that total.</p>
+    </div>
+  </section>
+
+  <section class="view" id="view-analysis">
+    <div class="card wide">
+      <h2>Score spread</h2>
+      <canvas id="hist" width="1200" height="260" aria-label="Score distribution"></canvas>
+    </div>
+    <div class="card">
+      <h2>By section</h2>
+      <div class="table-wrap"><table class="grid" id="sectionTable"></table></div>
+    </div>
+    <div class="card">
+      <h2>Hardest questions</h2>
+      <p class="fine">Share of students who got each question right. Low numbers usually mean a bad key, a misprint or a genuinely hard question.</p>
+      <div class="table-wrap"><table class="grid" id="qTable"></table></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<section class="print-only" id="printSheet"></section>
+<script>
+/* Result Studio: responses in, rank list and analysis out. Everything stays in this tab. */
+
+const $ = (id) => document.getElementById(id);
+const LETTERS = ["A", "B", "C", "D", "E"];
+
+const state = {
+  headers: [],
+  rows: [],
+  map: { roll: -1, name: -1, questions: [] },
+  options: 4,
+  key: [],
+  marks: 1,
+  neg: 0.25,
+  sections: [{ name: "Whole paper", from: 1, to: 0, marks: 1, neg: 0.25 }],
+  bonus: new Set(),
+  dropped: new Set(),
+  results: [],
+  sort: { col: "rank", dir: 1 },
+  query: "",
+};
+
+/* ── csv ── */
+
+function parseCSV(text, delim) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter((l) => l.trim().length);
+  if (!lines.length) return { rows: [], delim: "," };
+  if (!delim) {
+    const counts = [",", ";", "\t"].map((d) => [d, lines[0].split(d).length]);
+    counts.sort((a, b) => b[1] - a[1]);
+    delim = counts[0][1] > 1 ? counts[0][0] : ",";
+  }
+  const rows = [];
+  for (const line of lines) {
+    const out = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+        else if (ch === '"') quoted = false;
+        else cur += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === delim) { out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    rows.push(out);
+  }
+  return { rows, delim };
+}
+
+function questionColumn(name) {
+  const n = String(name).trim().toLowerCase();
+  const m = n.match(/^(?:q(?:uestion)?\s*[._-]?\s*)?(\d{1,3})$/);
+  if (m) return Number(m[1]);
+  const m2 = n.match(/^(?:ans|answer)[\s._-]*(\d{1,3})$/);
+  return m2 ? Number(m2[1]) : null;
+}
+
+function guessMap(headers, sample) {
+  const map = { roll: -1, name: -1, questions: [] };
+  headers.forEach((h, i) => {
+    const n = String(h).toLowerCase();
+    if (map.roll < 0 && /(roll|reg(istration)?\s*(no|num|id)?|enrol|student\s*id|^id$)/.test(n)) map.roll = i;
+    else if (map.name < 0 && /(name|student)/.test(n)) map.name = i;
+  });
+  const qcols = [];
+  headers.forEach((h, i) => {
+    const q = questionColumn(h);
+    if (q !== null && i !== map.roll && i !== map.name) qcols.push({ i, q });
+  });
+  qcols.sort((a, b) => a.q - b.q);
+  map.questions = qcols.map((c) => c.i);
+  if (!map.questions.length && sample) {
+    // no question headers: take every column after roll/name that looks like an answer
+    const start = Math.max(map.roll, map.name) + 1;
+    for (let i = start; i < headers.length; i += 1) {
+      const vals = sample.map((r) => normAnswer(r[i])).filter(Boolean);
+      if (vals.length >= sample.length * 0.5) map.questions.push(i);
+    }
+  }
+  return map;
+}
+
+function normAnswer(v) {
+  const s = String(v == null ? "" : v).trim().toUpperCase();
+  if (!s || s === "-" || s === "0" || s === "X") return "";
+  if (/^[1-5]$/.test(s)) return LETTERS[Number(s) - 1];
+  if (/^[A-E]$/.test(s)) return s;
+  return "";
+}
+
+/* ── load ── */
+
+function loadRows(rows, headers) {
+  state.headers = headers;
+  state.rows = rows;
+  state.map = guessMap(headers, rows.slice(0, 8));
+  state.options = 4;
+  renderMap();
+  renderPreview();
+  $("mapCard").hidden = false;
+  $("hero").hidden = true;
+  $("previewCard").hidden = false;
+  const n = state.map.questions.length;
+  $("dataInfo").textContent = `${rows.length} students · ${n} questions`;
+  if (!state.key.length || state.key.length !== n) state.key = new Array(n).fill("");
+  state.sections = [{ name: "Whole paper", from: 1, to: n, marks: state.marks, neg: state.neg }];
+  renderSections();
+  renderKeyInfo();
+  compute();
+  toast(`${rows.length} students and ${n} questions loaded`);
+}
+
+function loadCSVText(text) {
+  const { rows, delim } = parseCSV(text, $("delim").value === "auto" ? "" : ($("delim").value === "tab" ? "\t" : $("delim").value));
+  if (rows.length < 2) { toast("That file has no data rows"); return; }
+  loadRows(rows.slice(1), rows[0]);
+}
+
+function renderMap() {
+  const g = $("mapGrid");
+  g.innerHTML = "";
+  const add = (label, value, onChange, options) => {
+    const l = document.createElement("label");
+    l.textContent = label;
+    const sel = document.createElement("select");
+    sel.innerHTML = options;
+    sel.value = String(value);
+    sel.addEventListener("change", () => { onChange(Number(sel.value)); compute(); });
+    l.appendChild(sel);
+    g.appendChild(l);
+  };
+  const colOptions = (selected) => `<option value="-1">—</option>` + state.headers.map((h, i) => `<option value="${i}" ${i === selected ? "selected" : ""}>${escapeHtml(h || `column ${i + 1}`)}</option>`).join("");
+  add("Roll number", state.map.roll, (v) => { state.map.roll = v; }, colOptions(state.map.roll));
+  add("Name", state.map.name, (v) => { state.map.name = v; }, colOptions(state.map.name));
+  const first = state.map.questions[0] ?? -1;
+  add("First answer column", first, (v) => {
+    const rest = state.map.questions.slice(1);
+    state.map.questions = v < 0 ? [] : [v, ...rest.filter((i) => i > v)];
+    if (v >= 0) state.map.questions = state.headers.map((_, i) => i).slice(v).filter((i) => i !== state.map.roll && i !== state.map.name);
+    state.key = new Array(state.map.questions.length).fill("");
+    state.sections = [{ name: "Whole paper", from: 1, to: state.map.questions.length, marks: state.marks, neg: state.neg }];
+    renderSections(); renderKeyInfo();
+  }, colOptions(first));
+}
+
+function renderPreview() {
+  const t = $("previewTable");
+  const rows = state.rows.slice(0, 5);
+  const cols = state.headers.slice(0, 12);
+  t.innerHTML = `<thead><tr>${cols.map((h, i) => `<th class="${state.map.questions.includes(i) ? "num" : ""}">${escapeHtml(h || `col ${i + 1}`)}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rows.map((r) => `<tr>${cols.map((_, i) => `<td>${escapeHtml(r[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
+/* ── key and sections ── */
+
+function parseKeyText(text) {
+  const lines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  let out = [];
+  if (lines.length === 1) {
+    out = lines[0].replace(/[^A-Ea-e1-5]/g, "").split("").map(normAnswer);
+  } else {
+    for (const line of lines) {
+      const m = line.match(/^(\d{1,3})\s*[.):-]?\s*([A-Ea-e1-5]?)$/);
+      if (m) {
+        const q = Number(m[1]) - 1;
+        out[q] = normAnswer(m[2]);
+      } else {
+        const chars = line.replace(/[^A-Ea-e1-5]/g, "").split("").map(normAnswer);
+        out = out.concat(chars);
+      }
+    }
+  }
+  return out.map((c) => c || "");
+}
+
+function renderKeyInfo() {
+  const n = state.map.questions.length;
+  const filled = state.key.filter(Boolean).length;
+  $("keyInfo").textContent = n ? `${filled} of ${n} answered` : "No key yet";
+}
+
+function renderSections() {
+  const list = $("sectionList");
+  const n = state.map.questions.length;
+  list.innerHTML = "";
+  state.sections.forEach((s, idx) => {
+    const row = document.createElement("div");
+    row.className = "section-row";
+    row.innerHTML = `
+      <input data-k="name" value="${escapeHtml(s.name)}" placeholder="Section name">
+      <input data-k="from" type="number" min="1" value="${s.from}" title="First question">
+      <input data-k="to" type="number" min="1" value="${s.to || n}" title="Last question">
+      <input data-k="marks" type="number" step="0.25" min="0" value="${s.marks}" title="Marks per correct">
+      <input data-k="neg" type="number" step="0.05" min="0" value="${s.neg}" title="Marks off per wrong">
+      <button class="del" type="button" title="Remove section">×</button>`;
+    row.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const k = inp.dataset.k;
+        s[k] = k === "name" ? inp.value : Number(inp.value);
+        compute();
+      });
+    });
+    row.querySelector(".del").addEventListener("click", () => {
+      if (state.sections.length === 1) { toast("Keep at least one section"); return; }
+      state.sections.splice(idx, 1);
+      renderSections();
+      compute();
+    });
+    list.appendChild(row);
+  });
+}
+
+function sectionOf(q) {
+  for (const s of state.sections) {
+    const to = s.to || state.map.questions.length;
+    if (q >= s.from && q <= to) return s;
+  }
+  return state.sections[0];
+}
+
+/* ── scoring ── */
+
+function compute() {
+  const n = state.map.questions.length;
+  if (!n || !state.rows.length) { state.results = []; renderResults(); return; }
+  const results = state.rows.map((row) => {
+    const answers = state.map.questions.map((col) => normAnswer(row[col]));
+    let total = 0, correct = 0, wrong = 0, blank = 0;
+    const perSection = state.sections.map(() => 0);
+    const perSectionMax = state.sections.map(() => 0);
+    state.sections.forEach((s, si) => {
+      const to = s.to || n;
+      for (let q = s.from; q <= to; q += 1) {
+        if (q < 1 || q > n) continue;
+        if (!state.dropped.has(q)) perSectionMax[si] += s.marks;
+      }
+    });
+    for (let i = 0; i < n; i += 1) {
+      const q = i + 1;
+      if (state.dropped.has(q)) continue;
+      const sec = sectionOf(q);
+      const si = state.sections.indexOf(sec);
+      const ans = answers[i];
+      const key = state.key[i];
+      if (state.bonus.has(q)) { total += sec.marks; perSection[si] += sec.marks; continue; }
+      if (!ans) { blank += 1; continue; }
+      if (!key) continue;
+      if (ans === key) { total += sec.marks; perSection[si] += sec.marks; correct += 1; }
+      else { total -= sec.neg; perSection[si] -= sec.neg; wrong += 1; }
+    }
+    return {
+      roll: state.map.roll >= 0 ? String(row[state.map.roll] || "") : "",
+      name: state.map.name >= 0 ? String(row[state.map.name] || "") : "",
+      answers, total: round2(total), correct, wrong, blank, perSection, perSectionMax,
+    };
+  });
+
+  const byTotal = [...results].sort((a, b) => b.total - a.total);
+  results.forEach((r) => {
+    const same = byTotal.filter((o) => Math.abs(o.total - r.total) < 0.0001).length;
+    const above = byTotal.filter((o) => o.total > r.total + 0.0001).length;
+    r.rank = above + 1;
+    r.ties = same;
+    const below = results.length - above - same;
+    r.percentile = results.length > 1 ? round2((below / (results.length - 1)) * 100) : 100;
+  });
+  state.results = results;
+  renderResults();
+  renderAnalysis();
+}
+
+function round2(v) { return Math.round(v * 100) / 100; }
+
+/* ── results view ── */
+
+function sortedResults() {
+  const r = [...state.results];
+  const { col, dir } = state.sort;
+  r.sort((a, b) => {
+    let d = 0;
+    if (col === "rank") d = a.rank - b.rank || a.roll.localeCompare(b.roll, undefined, { numeric: true });
+    else if (col === "roll") d = a.roll.localeCompare(b.roll, undefined, { numeric: true });
+    else if (col === "name") d = a.name.localeCompare(b.name);
+    else if (col === "section") d = b.perSection[0] - a.perSection[0];
+    else d = (b[col] ?? 0) - (a[col] ?? 0);
+    return d * dir;
+  });
+  return r;
+}
+
+function renderResults() {
+  const q = state.query.toLowerCase();
+  const rows = sortedResults().filter((r) => !q || r.roll.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+  const t = $("resultTable");
+  const secs = state.sections;
+  t.innerHTML = `<thead><tr>
+    <th data-col="rank">Rank</th><th data-col="roll">Roll</th><th data-col="name">Name</th>
+    <th class="num" data-col="total">Total</th>
+    ${secs.map((s) => `<th class="num" data-col="section">${escapeHtml(s.name)}</th>`).join("")}
+    <th class="num" data-col="correct">Right</th><th class="num" data-col="wrong">Wrong</th>
+    <th class="num" data-col="blank">Blank</th><th class="num" data-col="percentile">%ile</th>
+  </tr></thead><tbody>
+  ${rows.map((r) => `<tr class="${r.rank === 1 ? "top" : ""}">
+    <td>${r.rank}${r.ties > 1 ? " *" : ""}</td><td>${escapeHtml(r.roll)}</td><td>${escapeHtml(r.name)}</td>
+    <td class="num"><b>${fmt(r.total)}</b></td>
+    ${r.perSection.map((v) => `<td class="num">${fmt(v)}</td>`).join("")}
+    <td class="num">${r.correct}</td><td class="num">${r.wrong}</td><td class="num">${r.blank}</td>
+    <td class="num">${r.percentile}</td>
+  </tr>`).join("")}
+  </tbody>`;
+  t.querySelectorAll("th").forEach((th) => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.col;
+      if (state.sort.col === col) state.sort.dir *= -1;
+      else state.sort = { col, dir: col === "rank" || col === "roll" || col === "name" ? 1 : -1 };
+      renderResults();
+    });
+  });
+  const totals = state.results.map((r) => r.total);
+  const max = totals.length ? Math.max(...totals) : 0;
+  const avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
+  $("statRow").innerHTML = `
+    <div class="stat"><b>${state.results.length}</b><span>students</span></div>
+    <div class="stat"><b>${fmt(max)}</b><span>top score</span></div>
+    <div class="stat"><b>${fmt(round2(avg))}</b><span>average</span></div>
+    <div class="stat"><b>${state.key.filter(Boolean).length}/${state.map.questions.length}</b><span>key filled</span></div>`;
+}
+
+function fmt(v) { return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, ""); }
+
+/* ── analysis ── */
+
+function renderAnalysis() {
+  const res = state.results;
+  if (!res.length) return;
+  const totals = res.map((r) => r.total);
+  const min = Math.min(...totals), max = Math.max(...totals);
+  const bins = 12;
+  const counts = new Array(bins).fill(0);
+  const span = Math.max(0.001, max - min);
+  totals.forEach((v) => {
+    const i = Math.min(bins - 1, Math.floor(((v - min) / span) * bins));
+    counts[i] += 1;
+  });
+  const c = $("hist");
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const pad = 34;
+  const bw = (W - pad * 2) / bins;
+  const peak = Math.max(...counts, 1);
+  ctx.fillStyle = "#1b6b4a";
+  counts.forEach((v, i) => {
+    const h = ((H - pad * 2) * v) / peak;
+    ctx.fillRect(pad + i * bw + 2, H - pad - h, bw - 4, h);
+  });
+  ctx.fillStyle = "#6b7280";
+  ctx.font = "12px ui-monospace, monospace";
+  ctx.fillText(fmt(min), pad, H - 10);
+  ctx.fillText(fmt(max), W - pad - 30, H - 10);
+  ctx.fillText(String(peak), 6, pad);
+  ctx.strokeStyle = "#e3e3dd";
+  ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - pad, H - pad); ctx.stroke();
+
+  const st = $("sectionTable");
+  st.innerHTML = `<thead><tr><th>Section</th><th class="num">Questions</th><th class="num">Average</th><th class="num">Best</th><th class="num">Worst</th></tr></thead><tbody>
+  ${state.sections.map((s, si) => {
+    const vals = res.map((r) => r.perSection[si]);
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return `<tr><td>${escapeHtml(s.name)}</td><td class="num">${s.from}–${s.to || state.map.questions.length}</td><td class="num">${fmt(round2(avg))}</td><td class="num">${fmt(Math.max(...vals))}</td><td class="num">${fmt(Math.min(...vals))}</td></tr>`;
+  }).join("")}</tbody>`;
+
+  const n = state.map.questions.length;
+  const stats = [];
+  for (let i = 0; i < n; i += 1) {
+    const q = i + 1;
+    if (state.dropped.has(q)) continue;
+    let right = 0, seen = 0;
+    res.forEach((r) => {
+      const a = r.answers[i];
+      if (!a) return;
+      seen += 1;
+      if (state.key[i] && a === state.key[i]) right += 1;
+    });
+    stats.push({ q, right, seen, pct: seen ? Math.round((right / seen) * 100) : 0, key: state.key[i] || "—" });
+  }
+  stats.sort((a, b) => a.pct - b.pct);
+  const qt = $("qTable");
+  qt.innerHTML = `<thead><tr><th class="num">Q</th><th>Key</th><th class="num">Right</th><th class="num">Attempted</th><th class="num">% right</th></tr></thead><tbody>
+  ${stats.slice(0, 12).map((s) => `<tr><td class="num">${s.q}</td><td>${s.key}</td><td class="num">${s.right}</td><td class="num">${s.seen}</td><td class="num">${s.pct}%</td></tr>`).join("")}</tbody>`;
+}
+
+/* ── export ── */
+
+function downloadCSV() {
+  const secs = state.sections;
+  const head = ["Rank", "Roll", "Name", "Total", ...secs.map((s) => s.name), "Correct", "Wrong", "Blank", "Percentile"];
+  const lines = [head.join(",")];
+  sortedResults().forEach((r) => {
+    lines.push([r.rank, r.roll, `"${(r.name || "").replace(/"/g, '""')}"`, r.total, ...r.perSection, r.correct, r.wrong, r.blank, r.percentile].join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "results.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("results.csv downloaded");
+}
+
+function buildPrintSheet() {
+  const secs = state.sections;
+  const rows = sortedResults();
+  $("printSheet").innerHTML = `
+    <h1>Rank list</h1>
+    <p>${rows.length} students · ${state.map.questions.length} questions · correct ${state.marks}, wrong −${state.neg} · printed ${new Date().toLocaleDateString()}</p>
+    <table><thead><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Total</th>${secs.map((s) => `<th>${escapeHtml(s.name)}</th>`).join("")}<th>%ile</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${r.rank}</td><td>${escapeHtml(r.roll)}</td><td>${escapeHtml(r.name)}</td><td>${fmt(r.total)}</td>${r.perSection.map((v) => `<td>${fmt(v)}</td>`).join("")}<td>${r.percentile}</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* ── sample ── */
+
+let sampleKey = [];
+
+function sampleCSV() {
+  const n = 50;
+  const students = 60;
+  const key = Array.from({ length: n }, (_, i) => LETTERS[(i * 3 + 1) % 4]);
+  sampleKey = key;
+  const lines = [["Roll", "Name", ...Array.from({ length: n }, (_, i) => `Q${i + 1}`)].join(",")];
+  const names = ["Aarav Sen", "Priya Das", "Rahul Ghosh", "Sneha Roy", "Imran Khan", "Meera Nair", "Sourav Pal", "Ananya Bose", "Vikram Yadav", "Tania Saha"];
+  for (let s = 0; s < students; s += 1) {
+    const ability = 0.35 + Math.random() * 0.55;
+    const row = [String(1001 + s), names[s % names.length] + (s >= names.length ? ` ${Math.floor(s / names.length) + 1}` : "")];
+    for (let q = 0; q < n; q += 1) {
+      const hard = q % 9 === 0 ? 0.5 : 1;
+      if (Math.random() > ability * hard) { row.push(Math.random() < 0.25 ? "" : LETTERS[Math.floor(Math.random() * 4)]); }
+      else row.push(key[q]);
+    }
+    lines.push(row.join(","));
+  }
+  return lines.join("\n");
+}
+
+/* ── wiring ── */
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function showView(name) {
+  document.querySelectorAll(".steps button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === `view-${name}`));
+}
+
+function wire() {
+  $("steps").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (b) showView(b.dataset.view);
+  });
+  $("csvInput").addEventListener("change", async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!f) return;
+    loadCSVText(await f.text());
+  });
+  const dz = $("dropzone");
+  ["dragenter", "dragover"].forEach((t) => dz.addEventListener(t, (ev) => { ev.preventDefault(); dz.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((t) => dz.addEventListener(t, (ev) => { ev.preventDefault(); dz.classList.remove("drag"); }));
+  dz.addEventListener("drop", async (ev) => {
+    const f = ev.dataTransfer?.files?.[0];
+    if (f) loadCSVText(await f.text());
+  });
+  window.addEventListener("dragover", (ev) => ev.preventDefault());
+  window.addEventListener("drop", (ev) => ev.preventDefault());
+
+  const useSample = (goResults) => {
+    loadCSVText(sampleCSV());
+    state.key = sampleKey.slice();
+    $("keyText").value = state.key.join("");
+    renderKeyInfo();
+    compute();
+    if (goResults) showView("results");
+    toast("Sample test loaded with its answer key");
+  };
+  $("sampleBtn").addEventListener("click", () => useSample(false));
+  $("heroSample").addEventListener("click", () => useSample(true));
+
+  $("keyText").addEventListener("input", (ev) => {
+    state.key = parseKeyText(ev.target.value);
+    renderKeyInfo();
+    compute();
+  });
+  $("keyFromData").addEventListener("click", () => {
+    const n = state.map.questions.length;
+    const key = [];
+    for (let i = 0; i < n; i += 1) {
+      const tally = {};
+      state.rows.forEach((r) => {
+        const a = normAnswer(r[state.map.questions[i]]);
+        if (a) tally[a] = (tally[a] || 0) + 1;
+      });
+      const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+      key.push(best ? best[0] : "");
+    }
+    state.key = key;
+    $("keyText").value = key.join("");
+    renderKeyInfo();
+    compute();
+    toast("Key guessed from the most common answers — check it");
+  });
+  ["marks", "neg", "optCount"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      if (id === "optCount") state.options = Number($("optCount").value);
+      if (id === "marks") state.marks = Number($("marks").value);
+      if (id === "neg") state.neg = Number($("neg").value);
+      if (state.sections.length === 1) {
+        state.sections[0].marks = state.marks;
+        state.sections[0].neg = state.neg;
+        renderSections();
+      }
+      compute();
+    });
+  });
+  $("addSection").addEventListener("click", () => {
+    const n = state.map.questions.length;
+    const last = state.sections[state.sections.length - 1];
+    const from = last.from;
+    const to = last.to || n;
+    if (to - from < 1) { toast("The last section needs at least two questions"); return; }
+    const mid = Math.floor((from + to) / 2);
+    last.to = mid;
+    state.sections.push({ name: `Section ${state.sections.length + 1}`, from: mid + 1, to, marks: last.marks, neg: last.neg });
+    renderSections();
+    compute();
+    toast(`Split into ${from}–${mid} and ${mid + 1}–${to}`);
+  });
+  ["bonusQ", "dropQ"].forEach((id) => {
+    $(id).addEventListener("input", () => {
+      state.bonus = parseRanges($("bonusQ").value);
+      state.dropped = parseRanges($("dropQ").value);
+      compute();
+    });
+  });
+  $("search").addEventListener("input", (ev) => { state.query = ev.target.value; renderResults(); });
+  $("csvBtn").addEventListener("click", downloadCSV);
+  $("printBtn").addEventListener("click", () => { buildPrintSheet(); window.print(); });
+}
+
+function parseRanges(text) {
+  const out = new Set();
+  String(text).split(/[, ]+/).filter(Boolean).forEach((part) => {
+    const m = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) { for (let q = Number(m[1]); q <= Number(m[2]); q += 1) out.add(q); }
+    else if (/^\d+$/.test(part)) out.add(Number(part));
+  });
+  return out;
+}
+
+function boot() {
+  wire();
+  renderSections();
+  window.ResultStudio = { state, compute, loadCSVText, sampleCSV };
+}
+
+boot();
+
+</script>
+</body>
+</html>
