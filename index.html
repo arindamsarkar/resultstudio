@@ -110,13 +110,18 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
 .cta:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(27,107,74,.28)}
 @media (max-width:860px){ .hero{padding:24px 18px} .hero-steps{grid-template-columns:1fr} }
 
+.mobile-only{display:none}
 @media (max-width:520px){
   .brand{white-space:nowrap;font-size:15px}
   #sampleBtn{display:none}
   .ghost{padding:8px 11px;font-size:13px}
-  .result-head{align-items:stretch}
-  .result-head .row.tight{width:100%}
-  #search{flex:1;min-width:0}
+  .mobile-only{display:block}
+  .result-head{flex-direction:column;align-items:stretch;gap:10px}
+  .result-head .row.tight{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+  #search{flex:1 1 100%;order:-1;min-width:0}
+  .result-head .row.tight .ghost{flex:1 1 auto}
+  table.grid{font-size:12.5px}
+  table.grid th,table.grid td{padding:6px 8px}
 }
 
 </style>
@@ -230,6 +235,7 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
       </div>
       <div class="stats" id="statRow"></div>
       <div class="table-wrap tall"><table class="grid sortable" id="resultTable"></table></div>
+      <p class="legend mobile-only">Swipe the table sideways for the remaining columns.</p>
       <p class="legend" id="resultLegend">Click a column to sort. A star means students share that total.</p>
     </div>
   </section>
