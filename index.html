@@ -385,7 +385,7 @@ function loadRows(rows, headers) {
   $("previewCard").hidden = false;
   const n = state.map.questions.length;
   $("dataInfo").textContent = `${rows.length} students · ${n} questions`;
-  if (!state.key.length || state.key.length !== n) state.key = new Array(n).fill("");
+  if (!state.key.length || state.key.length !== n) { state.key = new Array(n).fill(""); state.keyStatus = "empty"; }
   state.sections = [{ name: "Whole paper", from: 1, to: n, marks: state.marks, neg: state.neg }];
   renderSections();
   renderKeyInfo();
@@ -812,11 +812,12 @@ function wire() {
   const useSample = (goResults) => {
     loadCSVText(sampleCSV());
     state.key = sampleKey.slice();
+    state.keyStatus = "confirmed";
     $("keyText").value = state.key.join("");
     renderKeyInfo();
     compute();
     if (goResults) showView("results");
-    toast("Sample test loaded with its answer key");
+    toast("Sample test loaded — its key is built in and already confirmed");
   };
   $("sampleBtn").addEventListener("click", () => useSample(false));
   $("heroSample").addEventListener("click", () => useSample(true));
