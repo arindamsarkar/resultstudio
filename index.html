@@ -77,6 +77,7 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14161a;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:40}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .print-only{display:none}
+.print-only .wm{display:none}
 @media (max-width:860px){
   .view{grid-template-columns:1fr}
   .bar{padding:12px 14px;gap:10px}
@@ -88,6 +89,10 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
 }
 @media print{
   body{background:#fff}
+  .print-only .wm{display:grid;position:fixed;inset:0;z-index:0;pointer-events:none;grid-template-rows:repeat(5,1fr);place-items:center;opacity:.14}
+  .print-only .wm span{font:700 30px/1 sans-serif;letter-spacing:.16em;color:#b4431f;transform:rotate(-20deg);white-space:nowrap}
+  .print-only .sheet{position:relative;z-index:1}
+  .print-only .draftline{color:#b4431f;font-weight:700;border:1px solid #b4431f;padding:2px 6px;display:inline-block;margin:0 0 8px;font-size:10.5px;letter-spacing:.06em}
   .bar,.steps,.app,.toast{display:none !important}
   .print-only{display:block;font-size:11px}
   .print-only h1{font-size:15px;margin:0 0 2px}
@@ -110,6 +115,12 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
 .cta:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(27,107,74,.28)}
 @media (max-width:860px){ .hero{padding:24px 18px} .hero-steps{grid-template-columns:1fr} }
 
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:4px 9px;border-radius:999px;border:1px solid;vertical-align:middle;margin-left:8px;text-transform:none}
+.pill.none{background:#f1f1ec;border-color:var(--line);color:var(--dim)}
+.pill.draft{background:#fdf1e3;border-color:#e3bd85;color:#8a5a12}
+.pill.ok{background:var(--accent-soft);border-color:#b9d8c6;color:var(--accent)}
+.draft-banner{display:none;margin:10px 0 0;padding:10px 12px;border:1px solid #e3bd85;background:#fdf1e3;color:#7a4f0d;border-radius:10px;font-size:13.5px;line-height:1.45}
+.draft-banner.on{display:block}
 .mobile-only{display:none}
 @media (max-width:520px){
   .brand{white-space:nowrap;font-size:15px}
@@ -192,6 +203,11 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
       <h2>Answer key</h2>
       <p class="fine">Type the key as one string (ABCDA…), one answer per line, or <code>1 A</code> per line. Use <code>B</code>/<code>1</code> style freely — numbers become A–E.</p>
       <textarea id="keyText" rows="4" spellcheck="false" placeholder="ABCDABCDABCD…"></textarea>
+      <div class="row" id="keyStatusRow">
+        <span class="pill none" id="keyPill">No key yet</span>
+        <button class="ghost strong" id="keyConfirm" type="button">Confirm this is the official key</button>
+      </div>
+      <p class="fine" id="keyStatusNote">Results stay marked as a draft until you confirm the key.</p>
       <div class="row">
         <button class="ghost" id="keyFromData" type="button">Use most common answer per question</button>
         <span class="fine" id="keyInfo">No key yet</span>
@@ -226,13 +242,14 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
   <section class="view" id="view-results">
     <div class="card wide">
       <div class="result-head">
-        <h2>Rank list</h2>
+        <h2>Rank list <span class="pill none" id="resultPill">No key yet</span></h2>
         <div class="row tight">
           <input id="search" placeholder="Search roll or name">
           <button class="ghost" id="csvBtn" type="button">Download CSV</button>
           <button class="ghost" id="printBtn" type="button">Print rank list</button>
         </div>
       </div>
+      <p class="draft-banner" id="draftBanner"></p>
       <div class="stats" id="statRow"></div>
       <div class="table-wrap tall"><table class="grid sortable" id="resultTable"></table></div>
       <p class="legend mobile-only">Swipe the table sideways for the remaining columns.</p>
@@ -271,6 +288,7 @@ const state = {
   map: { roll: -1, name: -1, questions: [] },
   options: 4,
   key: [],
+  keyStatus: "empty", // empty | guessed | edited | confirmed
   marks: 1,
   neg: 0.25,
   sections: [{ name: "Whole paper", from: 1, to: 0, marks: 1, neg: 0.25 }],
@@ -442,6 +460,47 @@ function renderKeyInfo() {
   const n = state.map.questions.length;
   const filled = state.key.filter(Boolean).length;
   $("keyInfo").textContent = n ? `${filled} of ${n} answered` : "No key yet";
+  renderKeyStatus();
+}
+
+function keyVerified() {
+  return state.keyStatus === "confirmed";
+}
+
+function renderKeyStatus() {
+  const n = state.map.questions.length;
+  const filled = state.key.filter(Boolean).length;
+  const status = !n || !filled ? "empty" : state.keyStatus;
+  const pill = $("keyPill");
+  const rpill = $("resultPill");
+  const note = $("keyStatusNote");
+  const banner = $("draftBanner");
+  if (!pill || !rpill) return;
+
+  const set = (el, cls, text) => { el.className = `pill ${cls}`; el.textContent = text; };
+  if (status === "empty") {
+    set(pill, "none", "No key yet");
+    set(rpill, "none", "No key yet");
+    note.textContent = "Results stay marked as a draft until you confirm the key.";
+    banner.className = "draft-banner";
+    banner.textContent = "";
+    return;
+  }
+  if (status === "confirmed") {
+    set(pill, "ok", "Key confirmed as official");
+    set(rpill, "ok", "Key confirmed");
+    note.textContent = "Confirmed by you as the official key. Exports and the print sheet no longer carry the draft mark.";
+    banner.className = "draft-banner";
+    banner.textContent = "";
+    return;
+  }
+  set(pill, "draft", "DRAFT — key not verified");
+  set(rpill, "draft", "DRAFT — key not verified");
+  note.textContent = status === "guessed"
+    ? "This key was guessed from the most common answers. Check it against the official key, type the corrections, then confirm."
+    : "Type the official key, then confirm it. Until then every export carries the draft mark.";
+  banner.className = "draft-banner on";
+  banner.innerHTML = "<b>DRAFT — this key is not verified.</b> Marks, ranks and the percentile here are only as right as the key. Type the official key and press <b>Confirm this is the official key</b> before you share or print this list.";
 }
 
 function renderSections() {
@@ -659,10 +718,11 @@ function renderAnalysis() {
 
 function downloadCSV() {
   const secs = state.sections;
-  const head = ["Rank", "Roll", "Name", "Total", ...secs.map((s) => s.name), "Correct", "Wrong", "Blank", "Percentile"];
+  const keyState = keyVerified() ? "verified" : "DRAFT-UNVERIFIED";
+  const head = ["Rank", "Roll", "Name", "Total", ...secs.map((s) => s.name), "Correct", "Wrong", "Blank", "Percentile", "Key status"];
   const lines = [head.join(",")];
   sortedResults().forEach((r) => {
-    lines.push([r.rank, r.roll, `"${(r.name || "").replace(/"/g, '""')}"`, r.total, ...r.perSection, r.correct, r.wrong, r.blank, r.percentile].join(","));
+    lines.push([r.rank, r.roll, `"${(r.name || "").replace(/"/g, '""')}"`, r.total, ...r.perSection, r.correct, r.wrong, r.blank, r.percentile, keyState].join(","));
   });
   const blob = new Blob([lines.join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
@@ -670,17 +730,21 @@ function downloadCSV() {
   a.download = "results.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast("results.csv downloaded");
+  toast(keyVerified() ? "results.csv downloaded" : "results.csv downloaded — marked DRAFT, key not verified");
 }
 
 function buildPrintSheet() {
   const secs = state.sections;
   const rows = sortedResults();
-  $("printSheet").innerHTML = `
-    <h1>Rank list</h1>
+  const ok = keyVerified();
+  const wm = ok ? "" : `<div class="wm">${Array.from({ length: 5 }, () => "<span>DRAFT · KEY NOT VERIFIED</span>").join("")}</div>`;
+  const draftLine = ok ? "" : `<p class="draftline">DRAFT — ANSWER KEY NOT VERIFIED · marks and ranks are provisional</p>`;
+  $("printSheet").innerHTML = `${wm}<div class="sheet">
+    <h1>Rank list${ok ? "" : " (DRAFT)"}</h1>
+    ${draftLine}
     <p>${rows.length} students · ${state.map.questions.length} questions · correct ${state.marks}, wrong −${state.neg} · printed ${new Date().toLocaleDateString()}</p>
     <table><thead><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Total</th>${secs.map((s) => `<th>${escapeHtml(s.name)}</th>`).join("")}<th>%ile</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${r.rank}</td><td>${escapeHtml(r.roll)}</td><td>${escapeHtml(r.name)}</td><td>${fmt(r.total)}</td>${r.perSection.map((v) => `<td>${fmt(v)}</td>`).join("")}<td>${r.percentile}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${rows.map((r) => `<tr><td>${r.rank}</td><td>${escapeHtml(r.roll)}</td><td>${escapeHtml(r.name)}</td><td>${fmt(r.total)}</td>${r.perSection.map((v) => `<td>${fmt(v)}</td>`).join("")}<td>${r.percentile}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ── sample ── */
@@ -759,8 +823,27 @@ function wire() {
 
   $("keyText").addEventListener("input", (ev) => {
     state.key = parseKeyText(ev.target.value);
+    state.keyStatus = state.key.filter(Boolean).length ? "edited" : "empty";
     renderKeyInfo();
     compute();
+  });
+
+  $("keyConfirm").addEventListener("click", () => {
+    const n = state.map.questions.length;
+    if (!n) { toast("Import the responses first"); return; }
+    const missing = [];
+    for (let i = 0; i < n; i += 1) {
+      if (state.dropped.has(i + 1)) continue;
+      if (!state.key[i]) missing.push(i + 1);
+    }
+    if (missing.length) {
+      toast(`Key still missing ${missing.length} question${missing.length > 1 ? "s" : ""}: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? "…" : ""}`);
+      return;
+    }
+    state.keyStatus = "confirmed";
+    renderKeyInfo();
+    compute();
+    toast("Key confirmed as official — the draft mark is removed");
   });
   $("keyFromData").addEventListener("click", () => {
     const n = state.map.questions.length;
@@ -775,10 +858,11 @@ function wire() {
       key.push(best ? best[0] : "");
     }
     state.key = key;
+    state.keyStatus = "guessed";
     $("keyText").value = key.join("");
     renderKeyInfo();
     compute();
-    toast("Key guessed from the most common answers — check it");
+    toast("Guessed key — still a draft until you confirm the official one");
   });
   ["marks", "neg", "optCount"].forEach((id) => {
     $(id).addEventListener("change", () => {
