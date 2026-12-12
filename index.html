@@ -281,17 +281,18 @@ canvas{width:100%;height:230px;display:block;margin-top:8px}
 
 const $ = (id) => document.getElementById(id);
 const LETTERS = ["A", "B", "C", "D", "E"];
+const DEFAULT_SCORING = Object.freeze({ marks: 1, neg: 0.25, options: 4 });
 
 const state = {
   headers: [],
   rows: [],
   map: { roll: -1, name: -1, questions: [] },
-  options: 4,
+  options: DEFAULT_SCORING.options,
   key: [],
   keyStatus: "empty", // empty | guessed | edited | confirmed
-  marks: 1,
-  neg: 0.25,
-  sections: [{ name: "Whole paper", from: 1, to: 0, marks: 1, neg: 0.25 }],
+  marks: DEFAULT_SCORING.marks,
+  neg: DEFAULT_SCORING.neg,
+  sections: [{ name: "Whole paper", from: 1, to: 0, marks: DEFAULT_SCORING.marks, neg: DEFAULT_SCORING.neg }],
   bonus: new Set(),
   dropped: new Set(),
   results: [],
@@ -372,12 +373,32 @@ function normAnswer(v) {
 }
 
 /* ── load ── */
+function clearQuestionScoring() {
+  const n = state.map.questions.length;
+  state.key = new Array(n).fill("");
+  state.keyStatus = "empty";
+  state.bonus.clear();
+  state.dropped.clear();
+  $("keyText").value = "";
+  $("bonusQ").value = "";
+  $("dropQ").value = "";
+  state.sections = [{ name: "Whole paper", from: 1, to: n, marks: state.marks, neg: state.neg }];
+  renderSections();
+  renderKeyInfo();
+}
 
 function loadRows(rows, headers) {
   state.headers = headers;
   state.rows = rows;
   state.map = guessMap(headers, rows.slice(0, 8));
-  state.options = 4;
+  Object.assign(state, DEFAULT_SCORING);
+  $("optCount").value = String(state.options);
+  $("marks").value = String(state.marks);
+  $("neg").value = String(state.neg);
+  state.sort = { col: "rank", dir: 1 };
+  state.query = "";
+  $("search").value = "";
+  clearQuestionScoring();
   renderMap();
   renderPreview();
   $("mapCard").hidden = false;
@@ -385,12 +406,8 @@ function loadRows(rows, headers) {
   $("previewCard").hidden = false;
   const n = state.map.questions.length;
   $("dataInfo").textContent = `${rows.length} students · ${n} questions`;
-  if (!state.key.length || state.key.length !== n) { state.key = new Array(n).fill(""); state.keyStatus = "empty"; }
-  state.sections = [{ name: "Whole paper", from: 1, to: n, marks: state.marks, neg: state.neg }];
-  renderSections();
-  renderKeyInfo();
   compute();
-  toast(`${rows.length} students and ${n} questions loaded`);
+  toast(`${rows.length} students and ${n} questions loaded. Enter and confirm this exam’s key.`);
 }
 
 function loadCSVText(text) {
@@ -420,9 +437,10 @@ function renderMap() {
     const rest = state.map.questions.slice(1);
     state.map.questions = v < 0 ? [] : [v, ...rest.filter((i) => i > v)];
     if (v >= 0) state.map.questions = state.headers.map((_, i) => i).slice(v).filter((i) => i !== state.map.roll && i !== state.map.name);
-    state.key = new Array(state.map.questions.length).fill("");
-    state.sections = [{ name: "Whole paper", from: 1, to: state.map.questions.length, marks: state.marks, neg: state.neg }];
-    renderSections(); renderKeyInfo();
+    clearQuestionScoring();
+    $("dataInfo").textContent = `${state.rows.length} students · ${state.map.questions.length} questions`;
+    renderPreview();
+    toast("Answer columns changed. Enter and confirm the key again.");
   }, colOptions(first));
 }
 
